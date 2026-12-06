@@ -218,7 +218,433 @@
 &lt;/span>
 &lt;/h2>&lt;p>I gave a talk on HTTP/3 vulnerability discovery at the Tencent Cloud Ecosystem Conference.&lt;/p>
 &lt;p>Slides: &lt;a href="https://BestRun.github.io/slides/llmhttp3.pptx">Download the PowerPoint presentation&lt;/a>&lt;/p>
-&lt;p>Video:&lt;/p></description></item><item><title>Next.js DNS Rebinding SSRF</title><link>https://BestRun.github.io/posts/nextjs_ssrf/</link><pubDate>Tue, 08 Sep 2026 22:53:23 +0200</pubDate><guid>https://BestRun.github.io/posts/nextjs_ssrf/</guid><description>&lt;h2 id="nextjs-dns-rebinding-vulnerability" >Next.js DNS Rebinding Vulnerability
+&lt;p>Video:&lt;/p></description></item>
+    <item><title>The bug is in the gap: how to find multi-component bugs</title><link>https://BestRun.github.io/posts/multixss/</link><pubDate>Fri, 25 Sep 2026 23:41:50 +0200</pubDate><guid>https://BestRun.github.io/posts/multixss/</guid><description>&lt;h1 id="the-bug-is-in-the-gap-how-to-find-multi-component-bugs" >The bug is in the gap: how to find multi-component bugs
+&lt;span>
+&lt;a href="#the-bug-is-in-the-gap-how-to-find-multi-component-bugs">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h1>&lt;p>A multi-component bug is one where every component does something defensible and the product
+is still broken. The sanitizer filters what it is shown. The serializer writes what it is
+given. The proxy forwards a header that only talks about caching. The browser follows the RFC.
+Nobody&amp;rsquo;s unit tests fail, and script runs on the victim&amp;rsquo;s origin anyway.&lt;/p>
+&lt;p>This post is about how to look for that kind of bug on purpose. It starts from one XSS chain
+we reproduced and hunted variants of (&lt;a href="https://www.slcyber.io/research/cache-me-if-you-can-xss-in-cloudflares-cdn-cgi-image">a bug&lt;/a>),
+explains why the filter and the components around it produce the result, and then widens the
+idea into ten patterns, each shown on very widely used software.&lt;/p>
+&lt;h2 id="1-the-starting-case" >1. The starting case
+&lt;span>
+&lt;a href="#1-the-starting-case">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h2>&lt;p>The chain is from Searchlight Cyber&amp;rsquo;s write-up of an XSS in Cloudflare&amp;rsquo;s &lt;code>/cdn-cgi/image/&lt;/code>
+endpoint (fixed).
+Several components sit between the attacker&amp;rsquo;s SVG and the victim&amp;rsquo;s DOM:&lt;/p>
+&lt;pre tabindex="0">&lt;code>attacker SVG ──&amp;gt; redirect-following fetcher ──&amp;gt; svg-hush filter ──&amp;gt; xml writer ──&amp;gt; Cloudflare response ──&amp;gt; Chromium HTTP cache ──&amp;gt; DOM
+(allow-list on 1st URL) (elements, attrs) (re-serialize) (adds CSP, forwards (applies Cache-Control)
+origin Cache-Control)
+&lt;/code>&lt;/pre>&lt;ol>
+&lt;li>&lt;strong>Filter and serializer.&lt;/strong> svg-hush parses the SVG, checks every element and attribute
+against an allow-list, and hands the result to the &lt;code>xml&lt;/code> crate&amp;rsquo;s writer. A namespace
+declaration (&lt;code>xmlns=&amp;quot;…&amp;quot;&lt;/code>) is not an attribute in that parser&amp;rsquo;s data model. It travels in a
+separate namespace map that the filter never inspects, and the writer printed it without
+escaping. A namespace URI of &lt;code>&amp;amp;quot;&amp;amp;gt;&amp;amp;lt;a:script …&lt;/code> is decoded by the parser and comes
+out of the writer as live markup.&lt;/li>
+&lt;li>&lt;strong>Header forwarding and the browser cache.&lt;/strong> The response carries a strict
+&lt;code>Content-Security-Policy&lt;/code>, so the injected script is blocked. But the endpoint also
+forwarded the origin&amp;rsquo;s &lt;code>Cache-Control&lt;/code>, and Chromium implements RFC 7234&amp;rsquo;s
+&lt;code>no-cache=&amp;quot;&amp;lt;field-name&amp;gt;&amp;quot;&lt;/code>: the named headers are removed from the stored cache entry.
+Name &lt;code>Content-Security-Policy&lt;/code>, replay the page from the cache with &lt;code>history.back()&lt;/code>, and
+the CSP is gone.&lt;/li>
+&lt;li>&lt;strong>Fetcher.&lt;/strong> The source allow-list was checked on the first URL only. An open redirect on
+an allowed host reached the attacker&amp;rsquo;s server.&lt;/li>
+&lt;/ol>
+&lt;p>Take any one link away and nothing happens. We rebuilt the chain locally and checked that
+each control (escaped namespace, fixed &lt;code>Cache-Control&lt;/code>, no redirect) breaks it.&lt;/p>
+&lt;h2 id="2-why-the-filter-and-the-other-components-lead-to-the-result" >2. Why the filter and the other components lead to the result
+&lt;span>
+&lt;a href="#2-why-the-filter-and-the-other-components-lead-to-the-result">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h2>&lt;p>A filter does not make data safe. It makes a &lt;strong>claim&lt;/strong>: &amp;ldquo;the thing I looked at, in the form I
+looked at it, has no dangerous parts.&amp;rdquo; The data is only safe if that claim is still true at
+the place where the data is finally interpreted. Everything between the filter and that final
+interpreter can break the claim without touching the filter&amp;rsquo;s code.&lt;/p>
+&lt;p>There are six ways this happened in our research. In each row the filter did its job as
+written, and so did the other component.&lt;/p>
+&lt;table>
+&lt;thead>
+&lt;tr>
+&lt;th>#&lt;/th>
+&lt;th>What the filter claimed&lt;/th>
+&lt;th>What the other component did&lt;/th>
+&lt;th>Why each side thought it was right&lt;/th>
+&lt;th>Result&lt;/th>
+&lt;/tr>
+&lt;/thead>
+&lt;tbody>
+&lt;tr>
+&lt;td>1&lt;/td>
+&lt;td>svg-hush: &amp;ldquo;every element and attribute is on the allow-list&amp;rdquo;&lt;/td>
+&lt;td>The parser kept &lt;code>xmlns&lt;/code> values in a namespace map, outside the attribute list. The writer printed them raw.&lt;/td>
+&lt;td>Filter: namespaces are not attributes in this API. Writer: names and URIs come from a builder, not from an attacker.&lt;/td>
+&lt;td>New markup appears after filtering. (fixed)&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>2&lt;/td>
+&lt;td>A sanitizer: &amp;ldquo;this &lt;code>&amp;lt;style&amp;gt;&lt;/code> contains only escaped text&amp;rdquo;&lt;/td>
+&lt;td>SVGO, run afterwards, decodes the text and re-emits it as a CDATA section, where a literal &lt;code>]]&amp;gt;&lt;/code> ends the section. &lt;em>(ours, unreported)&lt;/em>&lt;/td>
+&lt;td>Sanitizer: escaped text is harmless. Optimizer: CDATA is a shorter, equivalent encoding.&lt;/td>
+&lt;td>The optimizer adds a &lt;code>&amp;lt;script&amp;gt;&lt;/code> to a document that had none.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>3&lt;/td>
+&lt;td>DOMPurify (HTML mode): &amp;ldquo;this is a &lt;code>&amp;lt;style&amp;gt;&lt;/code> with text in it, and the text does not look like markup&amp;rdquo;&lt;/td>
+&lt;td>The application stores the output as &lt;code>.svg&lt;/code>; the browser reads it with an &lt;strong>XML&lt;/strong> parser, which has a different idea of what markup is. &lt;em>(ours, unreported)&lt;/em>&lt;/td>
+&lt;td>DOMPurify: it parsed HTML, as configured. App: &amp;ldquo;sanitized&amp;rdquo; means safe anywhere.&lt;/td>
+&lt;td>Text becomes an element in Ghost, Wiki.js and others.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>4&lt;/td>
+&lt;td>Cloudflare / Grafana / Mattermost: &amp;ldquo;the body may be hostile, but our CSP (or &lt;code>nosniff&lt;/code>, or &lt;code>Content-Type&lt;/code>) makes it inert&amp;rdquo;&lt;/td>
+&lt;td>The same response forwards the upstream &lt;code>Cache-Control&lt;/code>; Chromium deletes the headers it names from the cached copy. &lt;em>(Grafana, Mattermost: ours, unreported)&lt;/em>&lt;/td>
+&lt;td>Proxy: &lt;code>Cache-Control&lt;/code> is about freshness. Browser: the RFC says to drop those fields.&lt;/td>
+&lt;td>The protection is removed on replay.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>5&lt;/td>
+&lt;td>Strapi: &amp;ldquo;the file&amp;rsquo;s magic bytes are an allowed image type&amp;rdquo;&lt;/td>
+&lt;td>The static file server chooses &lt;code>Content-Type&lt;/code> from the &lt;strong>extension&lt;/strong>, which was never compared with the magic bytes. &lt;em>(ours, unreported)&lt;/em>&lt;/td>
+&lt;td>Validator: content is more honest than a name. Server: extension is how every static server works.&lt;/td>
+&lt;td>A &lt;code>GIF89a…&lt;/code> file is served as &lt;code>text/html&lt;/code>.&lt;/td>
+&lt;/tr>
+&lt;tr>
+&lt;td>6&lt;/td>
+&lt;td>Image proxies: &amp;ldquo;the source host is on the allow-list&amp;rdquo;&lt;/td>
+&lt;td>The HTTP client follows redirects by default; later hops are never checked. &lt;em>(thumbor, imgproxy: ours, unreported)&lt;/em>&lt;/td>
+&lt;td>Check: the URL is allowed. Client: following &lt;code>Location&lt;/code> is normal HTTP.&lt;/td>
+&lt;td>&amp;ldquo;Only these hosts&amp;rdquo; becomes &amp;ldquo;start at one of these hosts&amp;rdquo;.&lt;/td>
+&lt;/tr>
+&lt;/tbody>
+&lt;/table>
+&lt;p>Four things are common to all six rows, and they are the reason this class is worth hunting.&lt;/p>
+&lt;p>&lt;strong>The filter&amp;rsquo;s model is smaller than the consumer&amp;rsquo;s.&lt;/strong> A filter can only reject what its data
+model can represent. svg-hush modelled elements and attributes; the XML it emitted also has
+namespace declarations. DOMPurify&amp;rsquo;s &lt;code>SAFE_FOR_XML&lt;/code> check modelled &amp;ldquo;markup&amp;rdquo; as &lt;code>&amp;lt;&lt;/code> followed by
+an ASCII word character; XML allows an element name to start with &lt;code>é&lt;/code>. Our nginx demo below
+shows the same thing in one line of config. The gap between the two models is the attack
+surface, and it is invisible when you read the filter alone.&lt;/p>
+&lt;p>&lt;strong>Something runs after the filter.&lt;/strong> A serializer, an optimizer, a decoder, a case mapper, a
+cache, a redirect. Developers think of these as plumbing, so they are placed after the check
+and never reviewed as part of it. Any step that changes bytes, or changes how bytes will be
+read, turns &amp;ldquo;checked&amp;rdquo; back into &amp;ldquo;unchecked&amp;rdquo;.&lt;/p>
+&lt;p>&lt;strong>The protection is somewhere else than the data.&lt;/strong> In rows 4 and 5 the body is never claimed
+to be safe. Safety is a header or a file name. That is a second channel, and the question
+becomes who else can write to it. Here the answer was the attacker&amp;rsquo;s own server and a query
+string.&lt;/p>
+&lt;p>&lt;strong>Nobody owns the composition.&lt;/strong> Each maintainer can truthfully say &amp;ldquo;not a bug in my
+component&amp;rdquo;. That has two consequences for a hunter. First, the fix lands in whichever
+component gives way, and the others stay as they were: the &lt;code>xml&lt;/code> crate now escapes namespace
+URIs, but svg-hush still forwards attacker-chosen namespace bindings, and other serializers
+still have the same hole. Second, the unchanged components are reusable. Chromium&amp;rsquo;s
+&lt;code>no-cache=&amp;quot;&amp;lt;field&amp;gt;&amp;quot;&lt;/code> handling was one link in one chain; it worked unmodified against every
+proxy we tried that forwards &lt;code>Cache-Control&lt;/code> next to its own security headers.&lt;/p>
+&lt;p>So the short answer to &amp;ldquo;why do the filter and the other components lead to the result&amp;rdquo; is:
+the filter checks a &lt;strong>representation&lt;/strong>, the consumer acts on a &lt;strong>different representation&lt;/strong>,
+and a component in between is allowed to turn one into the other.&lt;/p>
+&lt;h2 id="3-ten-patterns" >3. Ten patterns
+&lt;span>
+&lt;a href="#3-ten-patterns">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h2>&lt;p>Each pattern has the same four parts: the shape, an example in very widely used software, why
+the components disagree, and how to search for it.&lt;/p>
+&lt;h3 id="pattern-1-the-side-channel-the-filter-never-sees" >Pattern 1: the side channel the filter never sees
+&lt;span>
+&lt;a href="#pattern-1-the-side-channel-the-filter-never-sees">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> The format carries data in more places than the filter&amp;rsquo;s API exposes.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> svg-hush and the &lt;code>xml&lt;/code> crate (&lt;em>ours, reproduced; fixed&lt;/em>): namespace
+declarations. The most used PHP SVG sanitizer, &lt;code>enshrined/svg-sanitize&lt;/code> (behind WordPress
+Safe SVG, TYPO3, Craft and others), has the same blind spot: PHP&amp;rsquo;s DOM does not list
+&lt;code>xmlns:*&lt;/code> in &lt;code>$element-&amp;gt;attributes&lt;/code>, and libxml2 before 2.13 writes the value unescaped
+(&lt;em>ours, unreported; library level&lt;/em>).&lt;/p>
+&lt;p>&lt;strong>Why.&lt;/strong> Tree APIs hide syntax. Namespace maps, DOCTYPE, processing instructions, comments,
+CDATA, the XML declaration and element &lt;em>names&lt;/em> are all places an XML document stores
+strings. A filter written against &amp;ldquo;elements and attributes&amp;rdquo; checks two of them.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> List every syntactic position of the format, then check each one against the
+filter&amp;rsquo;s code and the serializer&amp;rsquo;s escaping. In the serializer, grep for string interpolation
+next to a sibling that uses an escape helper (&lt;code>write!(… &amp;quot;{uri}&amp;quot; …)&lt;/code> beside
+&lt;code>Escaped::new(value)&lt;/code>).&lt;/p>
+&lt;h3 id="pattern-2-the-round-trip-that-changes-meaning" >Pattern 2: the round trip that changes meaning
+&lt;span>
+&lt;a href="#pattern-2-the-round-trip-that-changes-meaning">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> &lt;code>parse(serialize(tree)) != tree&lt;/code>. The filter approved &lt;code>tree&lt;/code>; the consumer gets
+something else.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> SVGO&amp;rsquo;s default preset turning escaped text into a CDATA section that can be
+closed early (&lt;em>ours, unreported&lt;/em>). The &lt;code>xml&lt;/code> crate&amp;rsquo;s writer dropping &lt;code>xmlns=&amp;quot;&amp;quot;&lt;/code> so an inert
+element lands in the SVG namespace after a round trip (&lt;em>ours, unreported; library level&lt;/em>).
+The classic is mutation XSS (&lt;em>public&lt;/em>: Heiderich et al., 2013; the DOMPurify bypasses by
+Michał Bentkowski, 2019 and 2020), where the browser&amp;rsquo;s own HTML serializer and parser do not
+round-trip, so sanitized DOM becomes different DOM when assigned to &lt;code>innerHTML&lt;/code>.&lt;/p>
+&lt;p>&lt;strong>Why.&lt;/strong> Serializers optimise: they drop &amp;ldquo;redundant&amp;rdquo; declarations, pick a shorter encoding,
+normalise names. Each optimisation is correct for trusted input and is a rewrite rule for an
+attacker.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Fuzz the round trip. Generate documents, run parse → serialize → parse, compare
+the two trees with namespaces resolved. This found both &lt;code>xml&lt;/code> writer bugs. In code, look for
+comments like &amp;ldquo;only emit if needed&amp;rdquo; and for content-dependent encoding choices.&lt;/p>
+&lt;h3 id="pattern-3-same-bytes-different-grammar" >Pattern 3: same bytes, different grammar
+&lt;span>
+&lt;a href="#pattern-3-same-bytes-different-grammar">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> The filter parses the input as one language; the consumer parses the same bytes as
+another.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> DOMPurify in its default HTML mode used to sanitize files that are then served
+as &lt;code>image/svg+xml&lt;/code> (&lt;em>ours, unreported&lt;/em>: DOMPurify 3.5.0, and confirmed end to end in Ghost
+6.79.0, Wiki.js, ApostropheCMS). Polyglot files are the same pattern: the Strapi upload above
+is a GIF to the validator and HTML to the browser.&lt;/p>
+&lt;p>&lt;strong>Why.&lt;/strong> &lt;code>DOMPurify.sanitize(svgString)&lt;/code> looks obviously right, and the library even ships a
+default-on option for this exact situation. But the option is a regular expression that
+approximates the XML grammar, and approximations have edges.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> For every sanitizer call, find the &lt;code>Content-Type&lt;/code> the result is finally served
+with, or the parser type it is finally fed to. Mismatch is the finding; the payload is a
+detail.&lt;/p>
+&lt;h3 id="pattern-4-two-parsers-for-one-format" >Pattern 4: two parsers for one format
+&lt;span>
+&lt;a href="#pattern-4-two-parsers-for-one-format">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> Both sides agree on the format but not on the corner cases, and one side decides
+while the other acts.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> The Chromium 158 build we tested parses XML with the same &lt;code>xml&lt;/code> crate, and
+accepts documents that libxml2 rejects or reads differently, for example a duplicate &lt;code>xmlns&lt;/code>
+where the first wins (&lt;em>ours; behaviour confirmed, no affected product shown&lt;/em>). Publicly:
+HTTP request smuggling (Kettle, 2019: front end and back end disagree on where a request
+ends), the ruby-saml signature bypass (CVE-2025-25291/25292: REXML and Nokogiri find
+different signed elements), SMTP smuggling (SEC Consult, 2023: mail servers disagree on the
+end-of-data sequence), and Android&amp;rsquo;s &amp;ldquo;Master Key&amp;rdquo; bug (2013: the verifier and the installer
+picked different entries from one APK).&lt;/p>
+&lt;p>Four demos, all standard libraries (&lt;em>demo&lt;/em>):&lt;/p>
+&lt;p>URL host of the same string. An allow-list written in Python or PHP and a fetch done by a
+WHATWG parser (Node, browsers) see different hosts:&lt;/p>
+&lt;pre tabindex="0">&lt;code>input Python 3.13 / PHP 8.3 Node 22 (WHATWG) Go 1.24 / Java 21 / Ruby 3.3
+http://allowed.example\@evil.example/ evil.example allowed.example error
+http://evil.example\@allowed.example/ allowed.example evil.example error
+&lt;/code>&lt;/pre>&lt;p>JSON. Go&amp;rsquo;s &lt;code>encoding/json&lt;/code> matches struct fields case-insensitively; nobody else does:&lt;/p>
+&lt;pre tabindex="0">&lt;code>input Python Node PHP Ruby Go 1.24 (field tagged &amp;#34;role&amp;#34;)
+{&amp;#34;role&amp;#34;:&amp;#34;user&amp;#34;,&amp;#34;Role&amp;#34;:&amp;#34;admin&amp;#34;} user user user user admin
+{&amp;#34;id&amp;#34;:9007199254740993} …993 …992 …993 …993 9.007199254740992e+15 (into `any`)
+&lt;/code>&lt;/pre>&lt;p>ZIP. One archive whose central directory says &lt;code>image.png&lt;/code> and whose local header says
+&lt;code>shell.php&lt;/code>:&lt;/p>
+&lt;pre tabindex="0">&lt;code>Go archive/zip, PHP ZipArchive, unzip 6.00, jar, Java ZipFile image.png
+Java ZipInputStream shell.php
+Python zipfile lists image.png, refuses to read: &amp;#34;File name in directory … and header … differ&amp;#34;
+&lt;/code>&lt;/pre>&lt;p>Two classes in the same Java runtime disagree. Python is the one implementation that
+compares both views, which is what a fix for this pattern looks like.&lt;/p>
+&lt;p>Paths. nginx 1.29.8 with &lt;code>location /admin { return 403; }&lt;/code> in front of Express 5.3.0 with
+&lt;code>app.get(&amp;quot;/admin&amp;quot;, …)&lt;/code>:&lt;/p>
+&lt;pre tabindex="0">&lt;code>/admin /admin/ /%61dmin //admin /x/../admin -&amp;gt; blocked by nginx
+/Admin /ADMIN/ -&amp;gt; ADMIN PAGE served by Express
+&lt;/code>&lt;/pre>&lt;p>nginx handled every encoding trick correctly. It lost on letter case, because its matching
+is case-sensitive and Express routing is not. The filter was right about everything in its
+model.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Differential testing: feed generated inputs to both implementations and diff the
+answers. Our XML run was 90,000 documents against libxml2. Then look for a product that uses
+A to decide and B to act. The differential alone is not a vulnerability.&lt;/p>
+&lt;h3 id="pattern-5-a-transformation-after-the-check" >Pattern 5: a transformation after the check
+&lt;span>
+&lt;a href="#pattern-5-a-transformation-after-the-check">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> Check, then decode / normalise / case-fold / convert. The check saw the &amp;ldquo;before&amp;rdquo;.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> &lt;em>Public&lt;/em>: PHP-CGI argument injection on Windows, CVE-2024-4577. PHP checked
+the query string for a leading &lt;code>-&lt;/code> (the fix for CVE-2012-1823); Windows then converted the
+string to the ANSI code page, where &amp;ldquo;Best-Fit&amp;rdquo; turns a soft hyphen (U+00AD) into &lt;code>-&lt;/code>. Also
+GitHub&amp;rsquo;s 2019 password-reset bug, where an address with a dotless &lt;code>ı&lt;/code> compared equal to the
+victim&amp;rsquo;s after case mapping, and the mail went to the address as typed.&lt;/p>
+&lt;p>&lt;em>Demo&lt;/em>, the same hazards in four runtimes:&lt;/p>
+&lt;pre tabindex="0">&lt;code>upper(&amp;#34;ſcript&amp;#34;) = &amp;#34;SCRIPT&amp;#34; Python, Node, Java, PHP mb_strtoupper (PHP strtoupper leaves it alone)
+lower(&amp;#34;K&amp;#34; U+212A) = &amp;#34;k&amp;#34; Python, Node, Java, PHP mb_strtolower
+NFKC(&amp;#34;＜script＞&amp;#34;) = &amp;#34;&amp;lt;script&amp;gt;&amp;#34; Python, Node, Java
+NFKC(&amp;#34;‥/&amp;#34; U+2025) = &amp;#34;../&amp;#34; Python
+new URL(&amp;#34;http://ｅｖｉｌ。example/&amp;#34;).hostname = &amp;#34;evil.example&amp;#34; Node
+/^script$/i matches &amp;#34;ſcript&amp;#34;: false; /^script$/iu: true Node
+&lt;/code>&lt;/pre>&lt;p>&lt;strong>Why.&lt;/strong> Normalisation is added for correctness (&amp;ldquo;make comparison user-friendly&amp;rdquo;) by
+someone who is not thinking about the check three calls earlier, or it is done by the
+operating system or the database where the application author never sees it.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Trace the value from the check to the sink and list every call that can change
+it: &lt;code>lower&lt;/code>/&lt;code>upper&lt;/code>, &lt;code>normalize&lt;/code>, URL-decode, charset conversion, &lt;code>trim&lt;/code>, database collation.
+Any such call after the check is a lead.&lt;/p>
+&lt;h3 id="pattern-6-the-protection-is-metadata-and-someone-else-can-edit-it" >Pattern 6: the protection is metadata, and someone else can edit it
+&lt;span>
+&lt;a href="#pattern-6-the-protection-is-metadata-and-someone-else-can-edit-it">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> The body is hostile by design. A header or a name keeps it inert. Another
+component lets the attacker influence that header or name.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> &lt;code>Cache-Control: no-cache=&amp;quot;Content-Security-Policy&amp;quot;&lt;/code> against Grafana 13.3.2&amp;rsquo;s
+data source proxy (default configuration) and Mattermost 12.1.0&amp;rsquo;s image proxy (when enabled)
+(&lt;em>ours, unreported&lt;/em>). MinIO honouring &lt;code>response-content-type=text/html&lt;/code> on anonymous requests
+to public buckets, which AWS S3 itself refuses (&lt;em>ours, unreported&lt;/em>). The Strapi
+extension-versus-magic-bytes mismatch.&lt;/p>
+&lt;p>&lt;strong>Why.&lt;/strong> Headers look independent, so they get allow-listed one at a time. &lt;code>Cache-Control&lt;/code>
+is on every proxy&amp;rsquo;s forward list because dropping it breaks caching. That one header can
+name the others for deletion is a 1999-era corner of the HTTP caching spec that almost no
+server author has read.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Find responses whose safety depends on a header (CSP &lt;code>sandbox&lt;/code>, &lt;code>nosniff&lt;/code>,
+&lt;code>Content-Disposition&lt;/code>, &lt;code>Content-Type&lt;/code>). Then list every other header and parameter the
+attacker can set on that response, and read what the &lt;em>browser&lt;/em> does with each.&lt;/p>
+&lt;h3 id="pattern-7-checked-on-the-first-hop-only" >Pattern 7: checked on the first hop only
+&lt;span>
+&lt;a href="#pattern-7-checked-on-the-first-hop-only">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> Validate a name, then let another component resolve it again.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> Redirect-following fetchers behind a source allow-list: Cloudflare (&lt;em>public,
+fixed&lt;/em>), thumbor 7.8.0 and imgproxy (&lt;em>ours, unreported&lt;/em>). DNS rebinding is the same shape
+with the resolver as the second component (&lt;em>public&lt;/em>).&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> After any host or URL check, look at the HTTP client&amp;rsquo;s redirect setting and at
+whether the connection uses the address that was checked.&lt;/p>
+&lt;h3 id="pattern-8-the-cache-key-is-not-the-response-key" >Pattern 8: the cache key is not the response key
+&lt;span>
+&lt;a href="#pattern-8-the-cache-key-is-not-the-response-key">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> A cache decides &amp;ldquo;same request&amp;rdquo; with one function; the origin decides &amp;ldquo;same
+response&amp;rdquo; with another.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> &lt;em>Public&lt;/em>: web cache deception (Omer Gil, 2017) and its path-confusion variants
+(Kettle, 2024): the CDN thinks &lt;code>/account/x.css&lt;/code> is static, the origin thinks it is
+&lt;code>/account&lt;/code>. Our pattern 6 result is a cousin: the browser cache stores a different response
+than the one the server sent.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Find every input the origin uses that the cache ignores, and the reverse.&lt;/p>
+&lt;h3 id="pattern-9-the-patch-fixed-one-component" >Pattern 9: the patch fixed one component
+&lt;span>
+&lt;a href="#pattern-9-the-patch-fixed-one-component">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> After a multi-component bug is fixed, only one link has changed.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> After the &lt;code>xml&lt;/code> crate fix, wrappers that pin the old version still ship the
+original bug; there was no advisory database entry, so dependency scanners stay silent
+(&lt;em>ours&lt;/em>). Grafana&amp;rsquo;s &lt;code>sandbox&lt;/code> CSP was itself the fix for CVE-2022-21702, and pattern 6
+removes it. The PHP-CGI case above is a bypass of a twelve-year-old fix.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Read the fix commit and ask which components it did &lt;strong>not&lt;/strong> touch. Then look for
+every other product that combines those unchanged components.&lt;/p>
+&lt;h3 id="pattern-10-the-same-shape-outside-the-web" >Pattern 10: the same shape outside the web
+&lt;span>
+&lt;a href="#pattern-10-the-same-shape-outside-the-web">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h3>&lt;p>&lt;strong>Shape.&lt;/strong> One subsystem validates a fact, another uses it later, and something can change
+in between.&lt;/p>
+&lt;p>&lt;strong>Examples.&lt;/strong> In our database research the pattern is a type that is checked when a query is
+parsed and trusted when it is planned or executed, with a catalog change in between
+(&lt;em>ours; details withheld&lt;/em>). The parser and the executor are both correct; the gap is in the
+time between them. The same reading applies to installer guards that fail open when a
+dependency such as the database is unavailable.&lt;/p>
+&lt;p>&lt;strong>Search.&lt;/strong> Find cached decisions (types, permissions, lengths) and every way to invalidate
+the thing they describe without invalidating the cache.&lt;/p>
+&lt;h2 id="4-how-to-hunt-the-procedure" >4. How to hunt: the procedure
+&lt;span>
+&lt;a href="#4-how-to-hunt-the-procedure">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h2>&lt;ol>
+&lt;li>&lt;strong>Draw the whole pipeline.&lt;/strong> From the attacker&amp;rsquo;s bytes to the final interpreter (browser
+DOM, shell, SQL executor, file system). Include the components that are not yours: CDN,
+browser cache, HTTP client library, operating system, libxml2.&lt;/li>
+&lt;li>&lt;strong>Write three things for each box:&lt;/strong> the representation it reads, the representation it
+writes, and what it assumes about its input. Most findings are a box whose assumption is
+not established by the box before it.&lt;/li>
+&lt;li>&lt;strong>Locate each check and ask six questions.&lt;/strong>
+&lt;ul>
+&lt;li>What can the format carry that the check&amp;rsquo;s data model cannot? (1)&lt;/li>
+&lt;li>What rewrites the data after the check? (2, 5)&lt;/li>
+&lt;li>Which parser reads it last, and is it the one the check used? (3, 4)&lt;/li>
+&lt;li>Is the protection in the data or beside it, and who else writes there? (6)&lt;/li>
+&lt;li>Is the name checked once and resolved again? (7, 8)&lt;/li>
+&lt;li>Can the checked fact change before it is used? (10)&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;li>&lt;strong>Test differentially, not by reading.&lt;/strong> Round-trip fuzzing for serializers; same input to
+two parsers for differentials. Disagreements are cheap to generate and easy to triage.&lt;/li>
+&lt;li>&lt;strong>Read the specification of the dull parts.&lt;/strong> &lt;code>no-cache=&amp;quot;field&amp;quot;&lt;/code> is in the RFC. S3&amp;rsquo;s
+&lt;code>response-*&lt;/code> parameters are documented. Redirect following is the default in almost every
+HTTP client. Rarely used features that the final consumer implements faithfully are where
+the reusable primitives are.&lt;/li>
+&lt;li>&lt;strong>Follow the dependency graph in both directions.&lt;/strong> Who else uses this serializer? Who
+else puts a filter in front of this consumer? One library finding (DOMPurify&amp;rsquo;s XML probe)
+became four confirmed application findings this way (Ghost, Wiki.js, ApostropheCMS, Saltcorn).&lt;/li>
+&lt;li>&lt;strong>Prove every link with a control.&lt;/strong> Change one component at a time and show the bug
+disappears. It tells you what the bug really is, it tells the vendor which fix is
+sufficient, and it stops you reporting a differential that no product is exposed to.&lt;/li>
+&lt;li>&lt;strong>Record why a target is safe.&lt;/strong> The rejections teach as much as the hits:
+&lt;ul>
+&lt;li>Gitea serves SVG attachments with &lt;code>Content-Security-Policy: sandbox&lt;/code> and sets its own
+&lt;code>Cache-Control&lt;/code>. The protection is metadata, but nobody else can edit it.&lt;/li>
+&lt;li>WordPress Safe SVG runs the sanitizer twice on upload. The first pass produces the
+injected output; the second pass fails to parse it and the upload is refused. Filtering
+the &lt;em>output&lt;/em> representation closed the gap by accident.&lt;/li>
+&lt;li>Mastodon re-hosts remote media instead of proxying it, so upstream headers never reach
+the user.&lt;/li>
+&lt;/ul>
+&lt;/li>
+&lt;/ol>
+&lt;h2 id="5-what-this-means-for-a-fix" >5. What this means for a fix
+&lt;span>
+&lt;a href="#5-what-this-means-for-a-fix">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h2>&lt;p>The durable fixes all shrink the distance between the check and the use:&lt;/p>
+&lt;ul>
+&lt;li>Check the final representation: filter after the last transformation, or re-parse the
+output with the consumer&amp;rsquo;s parser and compare.&lt;/li>
+&lt;li>Use the same parser for the decision and the action, or reject input on which two parsers
+could disagree (Python&amp;rsquo;s &lt;code>zipfile&lt;/code> in the demo).&lt;/li>
+&lt;li>Do not let a hostile body share a response with attacker-influenced headers: build
+&lt;code>Cache-Control&lt;/code> from an allow-list of directives, and derive &lt;code>Content-Type&lt;/code> from the thing
+you validated.&lt;/li>
+&lt;li>Re-check on every hop (&lt;code>redirect: manual&lt;/code> and a loop).&lt;/li>
+&lt;li>Put the body on an origin where script does not matter.&lt;/li>
+&lt;/ul>
+&lt;h2 id="references" >References
+&lt;span>
+&lt;a href="#references">
+&lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
+&lt;/a>
+&lt;/span>
+&lt;/h2>&lt;p>Public work cited above, from the literature and not re-tested for this post:&lt;/p>
+&lt;ul>
+&lt;li>K. Gervot (Searchlight Cyber), &amp;ldquo;Cache Me If You Can: XSS in Cloudflare&amp;rsquo;s /cdn-cgi/image/&amp;rdquo;, 2026.&lt;/li>
+&lt;li>M. Heiderich et al., &amp;ldquo;mXSS Attacks: Attacking well-secured Web-Applications by using innerHTML Mutations&amp;rdquo;, 2013; M. Bentkowski&amp;rsquo;s DOMPurify bypass write-ups, 2019 and 2020.&lt;/li>
+&lt;li>J. Kettle (PortSwigger), &amp;ldquo;HTTP Desync Attacks: Request Smuggling Reborn&amp;rdquo;, 2019; &amp;ldquo;Gotta cache &amp;rsquo;em all&amp;rdquo;, 2024.&lt;/li>
+&lt;li>O. Gil, &amp;ldquo;Web Cache Deception Attack&amp;rdquo;, 2017.&lt;/li>
+&lt;li>Orange Tsai, &amp;ldquo;A New Era of SSRF&amp;rdquo;, 2017; CVE-2024-4577 (PHP-CGI argument injection), 2024.&lt;/li>
+&lt;li>GitHub Security Lab, ruby-saml parser differential, CVE-2025-25291 / CVE-2025-25292, 2025.&lt;/li>
+&lt;li>T. Longin (SEC Consult), &amp;ldquo;SMTP Smuggling&amp;rdquo;, 2023.&lt;/li>
+&lt;li>Bluebox Security, Android &amp;ldquo;Master Key&amp;rdquo; vulnerability, CVE-2013-4787, 2013.&lt;/li>
+&lt;li>J. Gracey, &amp;ldquo;Hacking GitHub with Unicode&amp;rsquo;s dotless &amp;lsquo;i&amp;rsquo;&amp;rdquo;, 2019.&lt;/li>
+&lt;li>RFC 7234 section 5.2.2.2, &lt;code>no-cache&lt;/code> with field names.&lt;/li>
+&lt;/ul></description></item><item><title>Next.js DNS Rebinding SSRF</title><link>https://BestRun.github.io/posts/nextjs_ssrf/</link><pubDate>Tue, 08 Sep 2026 22:53:23 +0200</pubDate><guid>https://BestRun.github.io/posts/nextjs_ssrf/</guid><description>&lt;h2 id="nextjs-dns-rebinding-vulnerability" >Next.js DNS Rebinding Vulnerability
 &lt;span>
 &lt;a href="#nextjs-dns-rebinding-vulnerability">
 &lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
