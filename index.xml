@@ -6,8 +6,8 @@
 &lt;/span>
 &lt;/h2>&lt;p>转眼间, 又是一年圣诞。&lt;/p>
 &lt;p>今年算是人生的一个重大拐点，这一年发生了太多的事，AI, Security, LLM, Agent &amp;hellip; 这些词每天萦绕在脑中，挥之不去。&lt;/p>
-&lt;p>从时光上便是感觉每年都比上一年的自己更成熟和现实了一些，但也更少了一些少年的心境，不知道是好事还是坏事&lt;/p>
-&lt;p>这一年，萧炎从那个喊着“莫欺少年穷”的少年走到了斗帝，韩立从筑基无望的小子成功结成了元婴，张小凡从一个失去挚爱的苦命年轻人变成了拯救苍生的主角。&lt;/p>
+&lt;p>从时光上便是感觉每年都比上一年的自己更成熟和现实了一些，但也更少了一些少年的心境，不知道是好事还是坏事。&lt;/p>
+&lt;p>这一年，萧炎从那个喊着“莫欺少年穷”的少年走到了斗帝，韩立从筑基无望的小子成功结成了元婴，陈平安也踏上了为他心爱的姑娘送剑的旅途。&lt;/p>
 &lt;p>今年我又走到了哪里?&lt;/p>
 &lt;h2 id="今年做了哪些事呢" >今年做了哪些事呢
 &lt;span>
@@ -21,8 +21,9 @@
 &lt;li>来到萨尔布吕肯的某研究所做毕设&lt;/li>
 &lt;li>超过10次徒步(在慕尼黑的日子感觉是我这辈子身心最健康的时期，每周末都在阿尔卑斯山脉的某坐山里，做野人。)&lt;/li>
 &lt;li>旅游 🇫🇷, 🇸🇪, 🇮🇹, 🇬🇷, 🇭🇺, 🇨🇿&lt;/li>
-&lt;li>受朋友邀请，回国参与腾讯云黑客松决赛。&lt;/li>
+&lt;li>受朋友邀请，回国参与腾讯云智能攻防挑战赛决赛。&lt;/li>
 &lt;li>拿到字节offer&lt;/li>
+&lt;li>应该陆陆续续有四项成果可能转化为论文&lt;/li>
 &lt;/ul>
 &lt;h2 id="一些难忘的记忆" >一些难忘的记忆
 &lt;span>
@@ -139,50 +140,111 @@ if (e.key === 'ArrowRight') show(at + 1);
 &lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
 &lt;/a>
 &lt;/span>
-&lt;/h2>&lt;p>Q1：如果用三个关键词概括 2026 年，你会选择什么？&lt;/p>
-&lt;p>A：机遇、选择、探索。&lt;/p>
-&lt;p>Q2：今年最大的机遇是什么？&lt;/p>
-&lt;p>A： 机缘巧合，朋友拉我去参加了腾讯举办的比赛。与此同时，CISPA 不再招收中国学生，原本期待的科研道路也发生了一些变化。&lt;/p>
+&lt;/h2>&lt;div class="interview">
+&lt;section class="qa">
+&lt;p class="qa-q">如果用三个关键词概括 2026 年，你会选择什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>机遇、选择、探索。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">今年最大的机遇是什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>机缘巧合，朋友拉我去参加了腾讯举办的比赛。与此同时，CISPA 不再招收中国学生，原本期待的科研道路也发生了一些变化。&lt;/p>
 &lt;p>我开始发现，就业似乎也是一个不错的选择，最终拿到了 ByteDance 的 offer。&lt;/p>
-&lt;p>Q3：你是真的开始喜欢就业，还是发现自己不必再执着于读博了？&lt;/p>
-&lt;p>A： 不必执着了。 AI 时代，论文的价值和意义可能正在发生变化。我的初心一直是做能够改变世界、有意义的事情。而在企业里，可能拥有更多资源，也有更多机会把技术真正落地。&lt;/p>
-&lt;p>Q4：你真正想改变的是什么？&lt;/p>
-&lt;p>A： 成为领域内有影响力的人。&lt;/p>
-&lt;p>Q5：你希望别人未来因为什么而记住你？&lt;/p>
-&lt;p>A： 我希望既能成为顶尖的技术实践者，也能成为能够定义领域方向、推动整个行业发展的人。两者都想要。&lt;/p>
-&lt;p>Q6：今年做出的选择，有没有让你失去什么？&lt;/p>
-&lt;p>A：跟朋友聊天，他说到：想要获得什么，就必须失去什么。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">你是真的开始喜欢就业，还是发现自己不必再执着于读博了？&lt;/p>
+&lt;div class="qa-a">&lt;p>不必执着了。 AI 时代，论文的价值和意义可能正在发生变化。我的初心一直是做能够改变世界、有意义的事情。而在企业里，可能拥有更多资源，也有更多机会把技术真正落地。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">你真正想改变的是什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>成为领域内有影响力的人。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">你希望别人未来因为什么而记住你？&lt;/p>
+&lt;div class="qa-a">&lt;p>我希望既能成为顶尖的技术实践者，也能成为能够定义领域方向、推动整个行业发展的人。两者都想要。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">今年做出的选择，有没有让你失去什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>跟朋友聊天，他说到：想要获得什么，就必须失去什么。&lt;/p>
 &lt;p>确实，鱼和熊掌不可兼得。 比如，我选择了就业，可能就要放弃所谓的学术理想；选择了回国，就要告别国外相对清闲的生活；选择挑战性的工作和生活，就必不可能躺平。&lt;/p>
-&lt;p>Q7：如果未来成功了，但错过了一些感情和陪伴，你觉得值得吗？&lt;/p>
-&lt;p>A： 不能说值不值得。 可能确实会错过一些重要的感情和陪伴，但不是所有东西都能衡量值不值得。也不是说假设选择了另一条道路，就一定能得到想要的东西。只能说，不后悔自己的选择吧。&lt;/p>
-&lt;p>Q8：今年有没有真正享受生活的时刻？&lt;/p>
-&lt;p>A：说实话，很少。哪怕是在多洛米蒂山上，我都还在焦虑自己的论文。真的很少有一瞬间是完全放松的。这一年，心挺累的。如果有的话，反而是去年在老家过年，和朋友一起打麻将、玩剧本杀、放烟花的时候。因为是中国年，也算 2026 年吧。&lt;/p>
-&lt;p>Q9：这一年，最累的究竟是什么？&lt;/p>
-&lt;p>A： 未来的不确定性吧。&lt;/p>
-&lt;p>Q10：你为什么还要不断追求更高的目标？&lt;/p>
-&lt;p>A：我觉得自己还可以更好。&lt;/p>
-&lt;p>Q11：如果人生没有终点，你希望这场攀登留下些什么？&lt;/p>
-&lt;p>A：确实啊，人都会老去。 这一生又能真的留下些什么呢？还是人生的体验吧。
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">如果未来成功了，但错过了一些感情和陪伴，你觉得值得吗？&lt;/p>
+&lt;div class="qa-a">&lt;p>不能说值不值得。 可能确实会错过一些重要的感情和陪伴，但不是所有东西都能衡量值不值得。也不是说假设选择了另一条道路，就一定能得到想要的东西。只能说，不后悔自己的选择吧。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">今年有没有真正享受生活的时刻？&lt;/p>
+&lt;div class="qa-a">&lt;p>说实话，很少。哪怕是在多洛米蒂山上，我都还在焦虑自己的论文。真的很少有一瞬间是完全放松的。这一年，心挺累的。如果有的话，反而是去年在老家过年，和朋友一起打麻将、玩剧本杀、放烟花的时候。因为是中国年，也算 2026 年吧。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">这一年，最累的究竟是什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>未来的不确定性吧。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">你为什么还要不断追求更高的目标？&lt;/p>
+&lt;div class="qa-a">&lt;p>我觉得自己还可以更好。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">如果人生没有终点，你希望这场攀登留下些什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>确实啊，人都会老去。 这一生又能真的留下些什么呢？还是人生的体验吧。&lt;br>
 看过最好的风景，登过最高的山。&lt;/p>
-&lt;p>Q12：如果 2026 年可以重新来过，你最想改变什么？&lt;/p>
-&lt;p>A： 在一些工作上能做得更深入一些吧。&lt;/p>
-&lt;p>Q13：今年最放不下的遗憾是什么？&lt;/p>
-&lt;p>A：有些关系都没有投入足够的精力。科研这块，也不是特别满意。&lt;/p>
-&lt;p>Q14：如果可以给今年的自己一个提醒，你最想说什么？&lt;/p>
-&lt;p>A： 珍视身边的人。&lt;/p>
-&lt;p>Q16：如果让你给 2027 年定一个主题，你会选择什么？&lt;/p>
-&lt;p>A： 我不想提前定义。&lt;/p>
-&lt;p>Q17：如果多年以后回头看 2026 年，你希望自己记住这一年什么？&lt;/p>
-&lt;p>A：这两年，确实饮过了很多不同的酒，看过了最好的风景，结交了很多好友。&lt;/p>
-&lt;p>Q18：你究竟是在追求自己真正想要的人生，还是在努力成为一个你认为足够优秀、足够成功、足够让别人羡慕的人？&lt;/p>
-&lt;p>A: 镜花水月，难以分清。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">如果 2026 年可以重新来过，你最想改变什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>在一些工作上能做得更深入一些吧。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">今年最放不下的遗憾是什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>有些关系都没有投入足够的精力。科研这块，也不是特别满意。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">如果可以给今年的自己一个提醒，你最想说什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>珍视身边的人。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">如果让你给 2027 年定一个主题，你会选择什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>我不想提前定义。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">如果多年以后回头看 2026 年，你希望自己记住这一年什么？&lt;/p>
+&lt;div class="qa-a">&lt;p>这两年，确实饮过了很多不同的酒，看过了最好的风景，结交了很多好友。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">你究竟是在追求自己真正想要的人生，还是在努力成为一个你认为足够优秀、足够成功、足够让别人羡慕的人？&lt;/p>
+&lt;div class="qa-a">&lt;p>镜花水月，难以分清。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;section class="qa">
+&lt;p class="qa-q">今年最新换的歌词？&lt;/p>
+&lt;div class="qa-a">&lt;p>不愿回头里的，“不要给我画好轮廓, 再告诉我该怎么做, 我自己选择的路我知道该怎么破”。（有点中二了）。&lt;/p>
+&lt;/div>
+&lt;/section>
+&lt;/div>
 &lt;h2 id="结尾" >结尾
 &lt;span>
 &lt;a href="#%e7%bb%93%e5%b0%be">
 &lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
 &lt;/a>
 &lt;/span>
-&lt;/h2>&lt;p>我醉倚樓台，翁頭請酒正豪邁；持盞行，人間清愁我初開；我下榻山海，風花雪月入我懷，人生少有快哉，何須論成敗。&lt;/p></description></item><item><title>腾讯云第三届智能攻防挑战赛分享</title><link>https://BestRun.github.io/posts/txyunding/</link><pubDate>Tue, 03 Nov 2026 09:17:33 +0100</pubDate><guid>https://BestRun.github.io/posts/txyunding/</guid><description>&lt;h2 id="写在前面" >写在前面
+&lt;/h2>&lt;p>用一句歌词结尾吧:&lt;/p>
+&lt;div class="ending" style="background-image:url('https://BestRun.github.io/life/images_2026/ending.jpg')">
+&lt;p class="ending-text">&lt;span>我醉倚樓台，翁頭請酒正豪邁；&lt;/span>&lt;span>持盞行，人間清愁我初開；&lt;/span>&lt;span>我下榻山海，風花雪月入我懷，&lt;/span>&lt;span>人生少有快哉，何須論成敗。&lt;/span>&lt;/p>
+&lt;/div></description></item><item><title>腾讯云第三届智能攻防挑战赛分享</title><link>https://BestRun.github.io/posts/txyunding/</link><pubDate>Tue, 03 Nov 2026 09:17:33 +0100</pubDate><guid>https://BestRun.github.io/posts/txyunding/</guid><description>&lt;h2 id="写在前面" >写在前面
 &lt;span>
 &lt;a href="#%e5%86%99%e5%9c%a8%e5%89%8d%e9%9d%a2">
 &lt;svg viewBox="0 0 28 23" height="100%" width="19" xmlns="http://www.w3.org/2000/svg">&lt;path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2"/>&lt;/svg>
