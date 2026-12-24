@@ -230,7 +230,7 @@ if (e.key === 'ArrowRight') show(at + 1);
 &lt;/div>
 &lt;/section>
 &lt;section class="qa">
-&lt;p class="qa-q">今年最新换的歌词？&lt;/p>
+&lt;p class="qa-q">今年最喜欢的歌词？&lt;/p>
 &lt;div class="qa-a">&lt;p>不愿回头里的，“不要给我画好轮廓, 再告诉我该怎么做, 我自己选择的路我知道该怎么破”。（有点中二了）。&lt;/p>
 &lt;/div>
 &lt;/section>
